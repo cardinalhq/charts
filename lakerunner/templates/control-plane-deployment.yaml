@@ -63,7 +63,7 @@ spec:
         {{- include "lakerunner.containerSecurityContext" (dict "root" . "override" .Values.controlPlane.containerSecurityContext) | nindent 8 }}
         image: {{ include "lakerunner.image" (list .Values.controlPlane.image .) }}
         imagePullPolicy: {{ .Values.controlPlane.image.pullPolicy | default .Values.global.image.pullPolicy }}
-        command: ["/app/bin/lakerunner"]
+        {{- include "lakerunner.command" . | nindent 8 }}
         args:
           - "admin-api"
           - "serve"
@@ -111,12 +111,15 @@ spec:
         - name: scratch-admin
           mountPath: /scratch
         {{- include "lakerunner.licenseVolumeMount" . | nindent 8 }}
+        {{- with include "lakerunner.databaseCredentialVolumeMount" . }}
+        {{- . | nindent 8 }}
+        {{- end }}
       # ---------------------------------------------------------- alert-evaluator
       - name: alert-evaluator
         {{- include "lakerunner.containerSecurityContext" (dict "root" . "override" .Values.controlPlane.containerSecurityContext) | nindent 8 }}
         image: {{ include "lakerunner.image" (list .Values.controlPlane.image .) }}
         imagePullPolicy: {{ .Values.controlPlane.image.pullPolicy | default .Values.global.image.pullPolicy }}
-        command: ["/app/bin/lakerunner"]
+        {{- include "lakerunner.command" . | nindent 8 }}
         args: ["alert-evaluator"]
         ports:
           - name: hc-alert
@@ -169,12 +172,15 @@ spec:
         - name: scratch-alert
           mountPath: /scratch
         {{- include "lakerunner.licenseVolumeMount" . | nindent 8 }}
+        {{- with include "lakerunner.databaseCredentialVolumeMount" . }}
+        {{- . | nindent 8 }}
+        {{- end }}
       # --------------------------------------------------------------- monitoring
       - name: monitoring
         {{- include "lakerunner.containerSecurityContext" (dict "root" . "override" .Values.controlPlane.containerSecurityContext) | nindent 8 }}
         image: {{ include "lakerunner.image" (list .Values.controlPlane.image .) }}
         imagePullPolicy: {{ .Values.controlPlane.image.pullPolicy | default .Values.global.image.pullPolicy }}
-        command: ["/app/bin/lakerunner"]
+        {{- include "lakerunner.command" . | nindent 8 }}
         args:
           - "monitoring"
           - "serve"
@@ -218,12 +224,15 @@ spec:
         - name: scratch-mon
           mountPath: /scratch
         {{- include "lakerunner.licenseVolumeMount" . | nindent 8 }}
+        {{- with include "lakerunner.databaseCredentialVolumeMount" . }}
+        {{- . | nindent 8 }}
+        {{- end }}
       # ------------------------------------------------------------------ sweeper
       - name: sweeper
         {{- include "lakerunner.containerSecurityContext" (dict "root" . "override" .Values.controlPlane.containerSecurityContext) | nindent 8 }}
         image: {{ include "lakerunner.image" (list .Values.controlPlane.image .) }}
         imagePullPolicy: {{ .Values.controlPlane.image.pullPolicy | default .Values.global.image.pullPolicy }}
-        command: ["/app/bin/lakerunner"]
+        {{- include "lakerunner.command" . | nindent 8 }}
         args: ["sweeper"]
         ports:
           - name: hc-sweep
@@ -280,6 +289,9 @@ spec:
           readOnly: true
         {{- end }}
         {{- include "lakerunner.licenseVolumeMount" . | nindent 8 }}
+        {{- with include "lakerunner.databaseCredentialVolumeMount" . }}
+        {{- . | nindent 8 }}
+        {{- end }}
       volumes:
       {{- include "lakerunner.ephemeralVolumeBasic" (list "scratch-admin" .) | nindent 6 }}
       {{- include "lakerunner.ephemeralVolumeBasic" (list "scratch-alert" .) | nindent 6 }}
@@ -291,3 +303,6 @@ spec:
           name: {{ include "lakerunner.storageProfilesConfigmapName" . }}
       {{- end }}
       {{- include "lakerunner.licenseVolume" . | nindent 6 }}
+      {{- with include "lakerunner.databaseCredentialVolume" . }}
+      {{- . | nindent 6 }}
+      {{- end }}

@@ -33,7 +33,7 @@ spec:
         {{- include "lakerunner.containerSecurityContext" (dict "root" . "override" .Values.setup.containerSecurityContext) | nindent 8 }}
         image: {{ include "lakerunner.image" (list .Values.setup.image .) }}
         imagePullPolicy: {{ .Values.setup.image.pullPolicy | default .Values.global.image.pullPolicy }}
-        command: ["/app/bin/lakerunner"]
+        {{- include "lakerunner.command" . | nindent 8 }}
         args: ["setup"]
         env:
           - name: OTEL_SERVICE_NAME
@@ -62,6 +62,9 @@ spec:
           readOnly: true
         {{- end }}
         {{- include "lakerunner.licenseVolumeMount" . | nindent 8 }}
+        {{- with include "lakerunner.databaseCredentialVolumeMount" . }}
+        {{- . | nindent 8 }}
+        {{- end }}
       volumes:
       {{- include "lakerunner.ephemeralVolumeBasic" (list "scratch" .) | nindent 6 }}
       {{- if eq .Values.storageProfiles.source "config" }}
@@ -75,5 +78,8 @@ spec:
           secretName: {{ include "lakerunner.apiKeysSecretName" . }}
       {{- end }}
       {{- include "lakerunner.licenseVolume" . | nindent 6 }}
+      {{- with include "lakerunner.databaseCredentialVolume" . }}
+      {{- . | nindent 6 }}
+      {{- end }}
   backoffLimit: 0
 {{- end }}
