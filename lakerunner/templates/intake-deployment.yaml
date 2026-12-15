@@ -31,7 +31,7 @@ spec:
         {{- include "lakerunner.containerSecurityContext" (dict "root" . "override" .Values.intake.containerSecurityContext) | nindent 8 }}
         image: {{ include "lakerunner.image" (list .Values.intake.image .) }}
         imagePullPolicy: {{ .Values.intake.image.pullPolicy | default .Values.global.image.pullPolicy }}
-        command: ["/app/bin/lakerunner"]
+        {{- include "lakerunner.command" . | nindent 8 }}
         args: ["intake", "serve"]
         ports:
         - containerPort: 8080
@@ -80,10 +80,16 @@ spec:
         - name: scratch
           mountPath: /scratch
         {{- include "lakerunner.licenseVolumeMount" . | nindent 8 }}
+        {{- with include "lakerunner.databaseCredentialVolumeMount" . }}
+        {{- . | nindent 8 }}
+        {{- end }}
       {{- include "lakerunner.sched.nodeSelector" (list .Values.global.nodeSelector .Values.intake.nodeSelector) | nindent 6 }}
       {{- include "lakerunner.sched.tolerations"  (list .Values.global.tolerations  .Values.intake.tolerations)  | nindent 6 }}
       {{- include "lakerunner.sched.affinity"     (list .Values.global.affinity     .Values.intake.affinity)     | nindent 6 }}
       volumes:
       {{- include "lakerunner.ephemeralVolumeBasic" (list "scratch" .) | nindent 6 }}
       {{- include "lakerunner.licenseVolume" . | nindent 6 }}
+      {{- with include "lakerunner.databaseCredentialVolume" . }}
+      {{- . | nindent 6 }}
+      {{- end }}
 {{- end }}

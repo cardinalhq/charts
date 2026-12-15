@@ -152,7 +152,7 @@ spec:
         {{- include "lakerunner.containerSecurityContext" (dict "root" $root "override" $v.containerSecurityContext) | nindent 8 }}
         image: {{ include "lakerunner.image" (list $image $root) }}
         imagePullPolicy: {{ $image.pullPolicy | default $root.Values.global.image.pullPolicy }}
-        command: ["/app/bin/lakerunner"]
+        {{- include "lakerunner.command" $root | nindent 8 }}
         args: ["process-{{ $signal }}"]
         ports:
           - name: healthcheck
@@ -232,6 +232,9 @@ spec:
         {{- end }}
         {{- include "lakerunner.azureTokenVolumeMount" $root | nindent 8 }}
         {{- include "lakerunner.licenseVolumeMount" $root | nindent 8 }}
+        {{- with include "lakerunner.databaseCredentialVolumeMount" $root }}
+        {{- . | nindent 8 }}
+        {{- end }}
       {{- include "lakerunner.sched.nodeSelector" (list $root.Values.global.nodeSelector $v.nodeSelector) | nindent 6 }}
       {{- include "lakerunner.sched.tolerations"  (list $root.Values.global.tolerations  $v.tolerations)  | nindent 6 }}
       {{- include "lakerunner.sched.affinity"     (list $root.Values.global.affinity     $v.affinity)     | nindent 6 }}
@@ -249,4 +252,7 @@ spec:
       {{- end }}
       {{- include "lakerunner.azureTokenVolume" $root | nindent 6 }}
       {{- include "lakerunner.licenseVolume" $root | nindent 6 }}
+      {{- with include "lakerunner.databaseCredentialVolume" $root }}
+      {{- . | nindent 6 }}
+      {{- end }}
 {{- end -}}

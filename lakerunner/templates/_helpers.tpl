@@ -105,7 +105,9 @@ Create the name of the service account to use
 Common environment variables
 */}}
 {{- define "lakerunner.commonEnv" -}}
-{{- include "lakerunner.dbEnv" (list . .Values.database .Values.configdb) -}}
+{{- $root := index . 0 -}}
+{{- $useKubernetesSecret := index . 1 -}}
+{{- include "lakerunner.dbEnv" (list $root $root.Values.database $root.Values.configdb $useKubernetesSecret) -}}
 {{- end }}
 
 {{/*
@@ -114,11 +116,13 @@ Args:
   0: root context
   1: database config (may have overrides)
   2: configdb config (may have overrides)
+  3: keep Kubernetes Secret references for this container
 */}}
 {{- define "lakerunner.dbEnv" -}}
 {{- $root := index . 0 -}}
 {{- $db := index . 1 -}}
 {{- $cdb := index . 2 -}}
+{{- $useKubernetesSecret := or (not $root.Values.database.gkeSecretProviderClass) (index . 3) }}
 - name: LRDB_HOST
   value: {{ $db.lrdb.host | quote }}
 - name: LRDB_PORT
@@ -127,11 +131,13 @@ Args:
   value: {{ $db.lrdb.name | quote }}
 - name: LRDB_USER
   value: {{ $db.lrdb.username | quote }}
+{{- if $useKubernetesSecret }}
 - name: LRDB_PASSWORD
   valueFrom:
     secretKeyRef:
       name: {{ include "lakerunner.databaseSecretName" $root }}
       key: {{ $root.Values.database.passwordKey }}
+{{- end }}
 - name: LRDB_SSLMODE
   value: {{ $db.lrdb.sslMode | quote }}
 - name: CONFIGDB_HOST
@@ -142,11 +148,13 @@ Args:
   value: {{ $cdb.lrdb.name | quote }}
 - name: CONFIGDB_USER
   value: {{ $cdb.lrdb.username | quote }}
+{{- if $useKubernetesSecret }}
 - name: CONFIGDB_PASSWORD
   valueFrom:
     secretKeyRef:
       name: {{ include "lakerunner.configdbSecretName" $root }}
       key: {{ $root.Values.configdb.passwordKey }}
+{{- end }}
 - name: CONFIGDB_SSLMODE
   value: {{ $cdb.lrdb.sslMode | quote }}
 {{- if eq $root.Values.storageProfiles.source "config" }}
@@ -179,7 +187,7 @@ Empty override values fall back to the global config.
   "username" (default $gcdb.username $scdb.username)
   "sslMode" (default $gcdb.sslMode $scdb.sslMode)
 ) -}}
-{{- include "lakerunner.dbEnv" (list . $mergedDb $mergedCdb) -}}
+{{- include "lakerunner.dbEnv" (list . $mergedDb $mergedCdb false) -}}
 {{- end }}
 
 {{/*
@@ -241,16 +249,18 @@ Usage:
 
 {{/*
 Inject common + component-specific env vars.
-Takes two args:
+Arguments:
   0: the root chart context (so we can call commonEnv with it)
   1: the component's values block (must have .env as a list)
+  2: optional flag to preserve Kubernetes Secret references for non-LakeRunner images
 Usage:
   {{ include "lakerunner.injectEnv" (list . .Values.queryWorker) | nindent 10 }}
 */}}
 {{- define "lakerunner.injectEnv" -}}
 {{- $root := index . 0 -}}
 {{- $comp := index . 1 -}}
-{{- include "lakerunner.commonEnv" $root | nindent 2 -}}
+{{- $useKubernetesSecret := and (ge (len .) 3) (index . 2) -}}
+{{- include "lakerunner.commonEnv" (list $root $useKubernetesSecret) | nindent 2 -}}
 {{- include "lakerunner.goRuntimeEnv" (list $root $comp $comp.env) | nindent 2 -}}
 {{- include "lakerunner.tracesEnv" (list $root $comp) | nindent 2 -}}
 {{- with $root.Values.global.env -}}
@@ -274,7 +284,7 @@ Usage:
 {{- define "lakerunner.injectEnvLkrn" -}}
 {{- $root := index . 0 -}}
 {{- $comp := index . 1 -}}
-{{- include "lakerunner.commonEnv" $root | nindent 2 -}}
+{{- include "lakerunner.commonEnv" (list $root false) | nindent 2 -}}
 {{- include "lakerunner.lkrnRuntimeEnv" (list $root $comp $comp.env) | nindent 2 -}}
 {{- include "lakerunner.tracesEnv" (list $root $comp) | nindent 2 -}}
 {{- with $root.Values.global.env -}}
@@ -1069,7 +1079,7 @@ Usage:
 {{- define "lakerunner.injectEnvQueryWorker" -}}
 {{- $root := index . 0 -}}
 {{- $comp := index . 1 -}}
-{{- include "lakerunner.commonEnv" $root | nindent 2 -}}
+{{- include "lakerunner.commonEnv" (list $root false) | nindent 2 -}}
 {{- include "lakerunner.queryWorkerRuntimeEnv" (list $root $comp $comp.env) | nindent 2 -}}
 {{- include "lakerunner.tracesEnv" (list $root $comp) | nindent 2 -}}
 {{- with $root.Values.global.env -}}
@@ -1129,3 +1139,37 @@ securityContext:
   {{- toYaml $merged | nindent 2 }}
 {{- end -}}
 {{- end }}
+
+{{/* The loader runs as PID 1 only long enough to exec the original command. */}}
+{{- define "lakerunner.command" -}}
+{{- if .Values.database.gkeSecretProviderClass -}}
+command:
+  - /usr/local/bin/python3
+  - -I
+  - -c
+  - |
+{{ .Files.Get "files/load-db-credentials.py" | indent 4 }}
+  - /app/bin/lakerunner
+{{- else -}}
+command: ["/app/bin/lakerunner"]
+{{- end -}}
+{{- end -}}
+
+{{- define "lakerunner.databaseCredentialVolumeMount" -}}
+{{- if .Values.database.gkeSecretProviderClass -}}
+- name: database-credentials
+  mountPath: /var/run/lakerunner-db
+  readOnly: true
+{{- end -}}
+{{- end -}}
+
+{{- define "lakerunner.databaseCredentialVolume" -}}
+{{- with .Values.database.gkeSecretProviderClass -}}
+- name: database-credentials
+  csi:
+    driver: secrets-store-gke.csi.k8s.io
+    readOnly: true
+    volumeAttributes:
+      secretProviderClass: {{ . | quote }}
+{{- end -}}
+{{- end -}}

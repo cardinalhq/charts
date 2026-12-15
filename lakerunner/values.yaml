@@ -343,6 +343,10 @@ apiKeys:
 # Database configuration
 # Required.
 database:
+  # With a GKE SecretProviderClass, mount files named LRDB_PASSWORD and
+  # CONFIGDB_PASSWORD. The LakeRunner image must ship /usr/local/bin/python3.
+  # Grafana uses its existing Kubernetes Secret references.
+  gkeSecretProviderClass: ""
   secretName: "pg-credentials" # Name of the Kubernetes secret containing database credentials
   create: true # Whether to create the database credentials secret
   # Secret key names (only needed if using an existing secret with different key names)

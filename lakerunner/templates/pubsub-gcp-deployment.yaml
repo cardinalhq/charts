@@ -34,7 +34,7 @@ spec:
         {{- include "lakerunner.containerSecurityContext" (dict "root" . "override" .Values.pubsub.GCP.containerSecurityContext) | nindent 8 }}
         image: {{ include "lakerunner.image" (list .Values.pubsub.GCP.image .) }}
         imagePullPolicy: {{ .Values.pubsub.GCP.image.pullPolicy | default .Values.global.image.pullPolicy }}
-        command: ["/app/bin/lakerunner"]
+        {{- include "lakerunner.command" . | nindent 8 }}
         args: ["pubsub", "gcp"]
         ports:
           - name: healthcheck
@@ -83,6 +83,9 @@ spec:
           readOnly: true
         {{- end }}
         {{- include "lakerunner.licenseVolumeMount" . | nindent 8 }}
+        {{- with include "lakerunner.databaseCredentialVolumeMount" . }}
+        {{- . | nindent 8 }}
+        {{- end }}
       {{- include "lakerunner.sched.nodeSelector" (list .Values.global.nodeSelector .Values.pubsub.GCP.nodeSelector) | nindent 6 }}
       {{- include "lakerunner.sched.tolerations"  (list .Values.global.tolerations  .Values.pubsub.GCP.tolerations)  | nindent 6 }}
       {{- include "lakerunner.sched.affinity"     (list .Values.global.affinity     .Values.pubsub.GCP.affinity)     | nindent 6 }}
@@ -94,4 +97,7 @@ spec:
           name: {{ include "lakerunner.storageProfilesConfigmapName" . }}
       {{- end }}
       {{- include "lakerunner.licenseVolume" . | nindent 6 }}
+      {{- with include "lakerunner.databaseCredentialVolume" . }}
+      {{- . | nindent 6 }}
+      {{- end }}
 {{- end }}
