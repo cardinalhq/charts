@@ -720,6 +720,7 @@ Always included when using Azure workload identity auth type.
 Validate license configuration. Called from license-validation.yaml to fail early.
 */}}
 {{- define "lakerunner.validateLicense" -}}
+{{- if not .Values.license.gkeSecretProviderClass }}
 {{- if .Values.license.create }}
 {{- if not .Values.license.data }}
 {{- fail "license.data is required when license.create is true. Provide the raw license.json content or set license.create=false and specify an existing secret via license.secretName." }}
@@ -727,6 +728,7 @@ Validate license configuration. Called from license-validation.yaml to fail earl
 {{- else }}
 {{- if not .Values.license.secretName }}
 {{- fail "license.secretName is required when license.create is false. Provide the name of an existing Kubernetes secret containing the license." }}
+{{- end }}
 {{- end }}
 {{- end }}
 {{- end }}
@@ -757,9 +759,13 @@ Generate license volume. Always emitted — license is required.
 Usage: {{ include "lakerunner.licenseVolume" . }}
 */}}
 {{- define "lakerunner.licenseVolume" -}}
+{{- if .Values.license.gkeSecretProviderClass -}}
+{{- include "lakerunner.gkeSecretVolume" (list "license" .Values.license.gkeSecretProviderClass) -}}
+{{- else -}}
 - name: license
   secret:
     secretName: {{ include "lakerunner.licenseSecretName" . }}
+{{- end }}
 {{- end }}
 
 {{/*
@@ -1142,13 +1148,25 @@ securityContext:
 
 {{/* The loader runs as PID 1 only long enough to exec the original command. */}}
 {{- define "lakerunner.command" -}}
-{{- if .Values.database.gkeSecretProviderClass -}}
+{{- include "lakerunner.credentialCommand" (list . false) -}}
+{{- end -}}
+
+{{- define "lakerunner.credentialCommand" -}}
+{{- $root := index . 0 -}}
+{{- $adminKey := index . 1 -}}
+{{- if or $root.Values.database.gkeSecretProviderClass $adminKey -}}
 command:
   - /usr/local/bin/python3
   - -I
   - -c
   - |
-{{ .Files.Get "files/load-db-credentials.py" | indent 4 }}
+{{ $root.Files.Get "files/load-db-credentials.py" | indent 4 }}
+  {{- if $adminKey }}
+  - --admin-key
+  {{- if not $root.Values.database.gkeSecretProviderClass }}
+  - --skip-db
+  {{- end }}
+  {{- end }}
   - /app/bin/lakerunner
 {{- else -}}
 command: ["/app/bin/lakerunner"]
@@ -1165,11 +1183,15 @@ command: ["/app/bin/lakerunner"]
 
 {{- define "lakerunner.databaseCredentialVolume" -}}
 {{- with .Values.database.gkeSecretProviderClass -}}
-- name: database-credentials
+{{- include "lakerunner.gkeSecretVolume" (list "database-credentials" .) -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "lakerunner.gkeSecretVolume" -}}
+- name: {{ index . 0 }}
   csi:
     driver: secrets-store-gke.csi.k8s.io
     readOnly: true
     volumeAttributes:
-      secretProviderClass: {{ . | quote }}
-{{- end -}}
+      secretProviderClass: {{ index . 1 | quote }}
 {{- end -}}
