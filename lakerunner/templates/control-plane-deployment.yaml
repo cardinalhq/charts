@@ -27,6 +27,20 @@ pprof is enabled.
 {{- $pprofAlert := add $pprofBase 1 -}}
 {{- $pprofMon := add $pprofBase 2 -}}
 {{- $pprofSweep := add $pprofBase 3 -}}
+{{- $adminKeyClass := .Values.adminApi.gkeSecretProviderClass -}}
+{{- if $adminKeyClass -}}
+{{- range .Values.global.env -}}
+{{- if eq .name "ADMIN_INITIAL_API_KEY" -}}
+{{- fail "Remove ADMIN_INITIAL_API_KEY from global.env when using adminApi.gkeSecretProviderClass" -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- $adminEnv := list -}}
+{{- range .Values.adminApi.env -}}
+{{- if or (not $adminKeyClass) (ne .name "ADMIN_INITIAL_API_KEY") -}}
+{{- $adminEnv = append $adminEnv . -}}
+{{- end -}}
+{{- end -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -63,7 +77,7 @@ spec:
         {{- include "lakerunner.containerSecurityContext" (dict "root" . "override" .Values.controlPlane.containerSecurityContext) | nindent 8 }}
         image: {{ include "lakerunner.image" (list .Values.controlPlane.image .) }}
         imagePullPolicy: {{ .Values.controlPlane.image.pullPolicy | default .Values.global.image.pullPolicy }}
-        {{- include "lakerunner.command" . | nindent 8 }}
+        {{- include "lakerunner.credentialCommand" (list . $adminKeyClass) | nindent 8 }}
         args:
           - "admin-api"
           - "serve"
@@ -100,7 +114,7 @@ spec:
           {{- end }}
           - name: PPROF_PORT
             value: {{ $pprofAdmin | quote }}
-          {{- include "lakerunner.injectEnv" (list . (dict "env" (.Values.adminApi.env | default list) "resources" .Values.controlPlane.resources.adminApi)) | nindent 8 }}
+          {{- include "lakerunner.injectEnv" (list . (dict "env" $adminEnv "resources" .Values.controlPlane.resources.adminApi)) | nindent 8 }}
           {{- include "lakerunner.cardinalTelemetryEnv" . | nindent 10 }}
         {{- include "lakerunner.healthProbes" (list . .Values.controlPlane "hc-admin") | nindent 8 }}
         {{- if .Values.global.resources.enabled }}
@@ -110,6 +124,11 @@ spec:
         volumeMounts:
         - name: scratch-admin
           mountPath: /scratch
+        {{- if $adminKeyClass }}
+        - name: admin-bootstrap-key
+          mountPath: /var/run/lakerunner-admin
+          readOnly: true
+        {{- end }}
         {{- include "lakerunner.licenseVolumeMount" . | nindent 8 }}
         {{- with include "lakerunner.databaseCredentialVolumeMount" . }}
         {{- . | nindent 8 }}
@@ -293,6 +312,9 @@ spec:
         {{- . | nindent 8 }}
         {{- end }}
       volumes:
+      {{- if $adminKeyClass }}
+      {{- include "lakerunner.gkeSecretVolume" (list "admin-bootstrap-key" $adminKeyClass) | nindent 6 }}
+      {{- end }}
       {{- include "lakerunner.ephemeralVolumeBasic" (list "scratch-admin" .) | nindent 6 }}
       {{- include "lakerunner.ephemeralVolumeBasic" (list "scratch-alert" .) | nindent 6 }}
       {{- include "lakerunner.ephemeralVolumeBasic" (list "scratch-mon" .) | nindent 6 }}

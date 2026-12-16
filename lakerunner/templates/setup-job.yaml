@@ -73,9 +73,13 @@ spec:
           name: {{ include "lakerunner.storageProfilesConfigmapName" . }}
       {{- end }}
       {{- if eq .Values.apiKeys.source "config" }}
+      {{- if .Values.apiKeys.gkeSecretProviderClass }}
+      {{- include "lakerunner.gkeSecretVolume" (list "apikeys" .Values.apiKeys.gkeSecretProviderClass) | nindent 6 }}
+      {{- else }}
       - name: apikeys
         secret:
           secretName: {{ include "lakerunner.apiKeysSecretName" . }}
+      {{- end }}
       {{- end }}
       {{- include "lakerunner.licenseVolume" . | nindent 6 }}
       {{- with include "lakerunner.databaseCredentialVolume" . }}

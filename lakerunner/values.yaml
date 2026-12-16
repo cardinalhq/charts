@@ -216,6 +216,8 @@ serviceAccount:
 # A valid license is required for LakeRunner to operate.
 # The license secret is always mounted to /app/license in all pods.
 license:
+  # Optional GKE SecretProviderClass projecting license.json. Takes precedence over the Kubernetes Secret.
+  gkeSecretProviderClass: ""
   # Whether to create the license secret from the data below.
   # Set to false to use an existing secret (BYOS).
   create: true
@@ -330,6 +332,8 @@ storageProfiles:
 # with the content in the secret under a key named `apikeys.yaml`.
 # Required.
 apiKeys:
+  # Optional GKE SecretProviderClass projecting apikeys.yaml for setup.
+  gkeSecretProviderClass: ""
   source: config # don't change as no other source is supported.
   secretName: "apikeys" # will have the format <release-name>-apikeys once deployed
   create: true
@@ -667,6 +671,8 @@ monitoring:
 
 # Admin API configuration (colocated in the control-plane pod; see controlPlane).
 adminApi:
+  # Optional GKE SecretProviderClass projecting ADMIN_INITIAL_API_KEY. Requires /usr/local/bin/python3.
+  gkeSecretProviderClass: ""
   port: 9091
   service:
     type: ClusterIP
