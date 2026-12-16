@@ -21,8 +21,11 @@ def main():
             value = path.read_bytes()
             if not value or b"\x00" in value:
                 raise ValueError("invalid environment variable value")
-        except (OSError, ValueError):
-            sys.exit(f"Missing or invalid database credential file: {name}")
+            # LakeRunner hashes this key untrimmed, so a stray newline would reject every login.
+            if name == "ADMIN_INITIAL_API_KEY" and (b"\n" in value or b"\r" in value):
+                raise ValueError("admin key contains a newline")
+        except (OSError, ValueError) as err:
+            sys.exit(f"Missing or invalid credential file: {name}: {err}")
         os.environb[name.encode("ascii")] = value
     os.execv(command[0], command)
 
