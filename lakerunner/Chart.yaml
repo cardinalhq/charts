@@ -2,8 +2,8 @@ apiVersion: v2
 name: lakerunner
 description: A Helm chart for LakeRunner - a log and metrics processing platform
 type: application
-version: "4.2.8"
-appVersion: "v1.98.7"
+version: "4.2.9"
+appVersion: "v1.98.8"
 keywords:
   - lakerunner
   - logs
