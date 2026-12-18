@@ -51,9 +51,8 @@ config:
   listen: "0.0.0.0:4318"
   maxBodyBytes: "64MiB"
   storage:
-    # "s3" or "gcs". gcs needs a gateway image that includes
-    # cardinalhq/cardinal-gateway#5; region and endpoint are S3-only and are
-    # not rendered for gcs (a non-empty endpoint fails the render).
+    # "s3" or "gcs". GCS requires gateway v0.2.0 or later.
+    # For GCS, the chart omits region and rejects a non-empty endpoint.
     provider: "s3"
     bucket: ""
     # S3 only.
