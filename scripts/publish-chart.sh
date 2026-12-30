@@ -10,7 +10,7 @@ archive="$package_dir/$name-$version.tgz"
 
 helm push "$archive" "oci://$registry"
 case "$name" in
-    lakerunner|maestro)
+    cardinal-gateway|lakerunner|maestro)
         helm push "$archive" "oci://ghcr.io/cardinalhq/charts"
         ;;
 esac
