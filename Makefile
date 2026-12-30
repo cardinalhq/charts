@@ -168,7 +168,7 @@ package:  ## Package all charts
 	done
 	@echo "$(GREEN)All charts packaged in packages/ directory$(RESET)"
 
-publish: package  ## Publish all charts to ECR and LakeRunner and Maestro to GHCR
+publish: package  ## Publish all charts to ECR, plus cardinal-gateway, LakeRunner and Maestro to GHCR
 	@set -e; for chart in $(CHARTS); do \
 		sh scripts/publish-chart.sh "$$chart" packages public.ecr.aws/cardinalhq.io; \
 	done
