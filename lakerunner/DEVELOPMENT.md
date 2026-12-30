@@ -20,18 +20,18 @@ make test-with-values VALUES_FILE=my-values.yaml  # Test with custom values
 
 # Chart packaging and publishing
 make package       # Package chart for distribution
-make publish       # Package and publish to ECR registry (requires login)
+make publish       # Package and publish to ECR and GHCR (requires both logins)
 ```
 
 ## Chart Packaging
 
-Charts can be packaged locally and published to the ECR registry:
+See the [registry login instructions](../README.md#publishing) before publishing.
 
 ```bash
 # Package to packages/ directory
 make package
 
-# Publish to public.ecr.aws/cardinalhq.io (assumes ECR login)
+# Publish to public.ecr.aws/cardinalhq.io and ghcr.io/cardinalhq/charts
 make publish
 ```
 
