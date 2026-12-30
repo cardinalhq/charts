@@ -45,8 +45,7 @@ package:  ## Package the chart for distribution
 	helm package . --destination $(OUT_DIR)
 	@echo "Chart packaged: $(OUT_DIR)/$(CHART_NAME)-$(CHART_VERSION).tgz"
 
-publish: package  ## Package and publish chart to ECR registry (assumes you're already logged in)
-	@echo "Publishing $(CHART_NAME) chart version $(CHART_VERSION) to $(REGISTRY)..."
-	helm push "$(OUT_DIR)/$(CHART_NAME)-$(CHART_VERSION).tgz" "oci://$(REGISTRY)"
+publish: package  ## Publish chart to ECR and GHCR (requires both logins)
+	sh ../scripts/publish-chart.sh . "$(OUT_DIR)" "$(REGISTRY)"
 	@echo "Chart published successfully!"
 	@echo "To install: helm install my-release oci://$(REGISTRY)/$(CHART_NAME) --version $(CHART_VERSION)"

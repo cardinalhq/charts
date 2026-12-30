@@ -162,20 +162,15 @@ clean:  ## Clean up test artifacts for all charts
 package:  ## Package all charts
 	@echo "$(CYAN)Packaging all charts...$(RESET)"
 	@mkdir -p packages
-	@for chart in $(CHARTS); do \
+	@set -e; for chart in $(CHARTS); do \
 		echo "$(YELLOW)  → Packaging $$chart$(RESET)"; \
 		helm package $$chart --destination packages; \
 	done
 	@echo "$(GREEN)All charts packaged in packages/ directory$(RESET)"
 
-publish: package  ## Package and publish all charts to ECR registry (assumes you're already logged in)
-	@echo "$(CYAN)Publishing all charts to ECR registry...$(RESET)"
-	@REGISTRY="public.ecr.aws/cardinalhq.io"; \
-	for chart in $(CHARTS); do \
-		echo "$(YELLOW)  → Publishing $$chart$(RESET)"; \
-		CHART_VERSION=$$(yq e '.version' $$chart/Chart.yaml); \
-		helm push "packages/$$chart-$$CHART_VERSION.tgz" "oci://$$REGISTRY"; \
-		echo "$(GREEN)    $$chart version $$CHART_VERSION published$(RESET)"; \
+publish: package  ## Publish all charts to ECR and LakeRunner and Maestro to GHCR
+	@set -e; for chart in $(CHARTS); do \
+		sh scripts/publish-chart.sh "$$chart" packages public.ecr.aws/cardinalhq.io; \
 	done
 	@echo "$(GREEN)All charts published successfully!$(RESET)"
 

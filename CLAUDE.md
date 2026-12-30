@@ -11,7 +11,7 @@ This is a Helm charts repository for CardinalHQ products, containing the `lakeru
 ### Release Management
 
 ```bash
-# Package and publish all charts (assumes you're logged into ECR)
+# Package and publish all charts (requires ECR and GHCR logins)
 make publish
 
 # Login to ECR registry (requires AWS credentials)
